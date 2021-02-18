@@ -94,12 +94,14 @@ there are two different orders that can help us eliminating loops.
     The value created at an earlier time when creating the sequence cannot possibly rely on
     a value created at a later time. The user could use an earlier value to program a pulse
     that happens at a later time. However, this does not really create a real dependency
-    between the two pulses.
+    between the two pulses. Instead, pulses parameters depends on the evaluation of all values
+    but there isn't any back action from the pulse parameter back to the values.
 
 2. The order of execution/output.
 
-    For user of basic sequence values that derives from the value of a channel,
-    there could be a real dependency between pulses.
+    The back action can happen for user of basic sequence values
+    that derives from the value of a channel.
+    This may create a real dependency between pulses.
     In general, we should make sure that we can determine the evaluation order
     without evaluating anything or equivalently be sure that evaluation is possible
     at compile time without optimization.
@@ -108,5 +110,44 @@ there are two different orders that can help us eliminating loops.
     at a given time to be known to happen no earlier than the time of the pulse value.
     This will block some possible usage but I do not expect this to be a huge limitation
     while simutaneously significantly simplifies the loop detection logic.
+
+## Time unit
+
+In the MATLAB code, the time is recorded in seconds using float64.
+However, since we often use smaller time units in the sequence like miliseconds and microseconds
+it is sometime inconvenient when, e.g., a wait of 2us and a wait of 5us
+does not exactly equal to a wait of 7us.
+For this reason, we'll define the time to be a multiple of a small unit,
+e.g. `1ps` and record the times using 64bit integers instead.
+
+## Ordering of overlapping/simultaneous outputs/events
+
+In the sequence, the user may inevitably specifying multiple events to happen at the same time
+on the same channel. Examples of this include,
+
+1. One ramp in `[t1, t2]` followed by another ramp in `[t2, t3]`,
+   the latter should be responsible for the value at `t2` but it should take the old value
+   being the value of the previous pulse at `t2`, i.e. the value at `t2` for the first pulse
+   will be calculated but won't be used for output.
+
+2. An output and a measure (taking the value of the value at a certain time)
+   at exactly the same time.
+
+    In the sequence, this could happen in the code as, e.g.
+
+    ```
+    v = s.currentValue(channel1);
+    s.add(channel1, v2);
+    ```
+
+    or
+
+    ```
+    s.add(channel1, v2);
+    v = s.currentValue(channel1);
+    ```
+
+    I think we should make the two return different values,
+    which means that we should also record the order when each events are created in the code.
 
 # Implementation
