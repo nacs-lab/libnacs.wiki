@@ -150,4 +150,42 @@ on the same channel. Examples of this include,
     I think we should make the two return different values,
     which means that we should also record the order when each events are created in the code.
 
+## Variable sorting
+
+For the optimization of variables, it is useful to sort them by their dependencies
+(i.e. topological sorting), e.g., in order to optimize them in the correct order.
+Since the optimizations also generally maintains this order,
+we can simply require the variables to be sorted on construction
+without having to worry about ever sorting them.
+Because of this, we'll use the construction order of a variable
+and we'll require each variable to only refer to variables that are created before itself.
+This requirement is equivalent to the existance of a topological order
+and is therefore equivalent to the dependency being loopless.
+Therefore, this should not cause any additional requirement then what we need already.
+Since the variables we have are created by walking the reference chain of objects
+created in MATLAB, we should be able to create this order fairly easily.
+
+It is slightly more complicated for the dependency of the variables
+caused by the dependency between pulses.
+The variable order still matters here since,
+before the optimization, we would like to create placeholder values representing
+the value on each channels (i.e. measurements) that are used to compute other values
+and we'd like to replace them with concrete values/expressions if the optimizer can do so.
+Since we would like an optimization-independent way to determine
+the looplessness of the dependency, this is almost equivalent to being able to
+determine a unique evaluation order beforehand.
+Unfortunately, this is in general impossible.
+For example, say we have a measurement `M1` used by a pulse `P1` that's known to be after `M1`,
+and another measurement `M2` used by a pulse `P2` that's known to be after `M2`
+but we do not know the time ordering between `M1`/`P2` or `M2`/`P1`.
+In this case, depending on the timing, the evaluation order may have to be `M1 -> P1 -> M2 -> P2`
+or  `M2 -> P2 -> M1 -> P1`
+(i.e. there may be a dependency between `M1` and `M2` in either direction).
+Since optimization may be able to infer the time order with additional information
+and may want to replace either `M1` or `M2` with a more concrete value
+that may depend on any of the other values, we cannot set a order from the start.
+
+Because of this, if we want to support optimization of measured values,
+we'll have to support sorting of the variables.
+
 # Implementation
