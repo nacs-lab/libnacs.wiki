@@ -187,5 +187,8 @@ that may depend on any of the other values, we cannot set a order from the start
 
 Because of this, if we want to support optimization of measured values,
 we'll have to support sorting of the variables.
+On the other hand, since we don't need to worry about "getting the order right"
+before constructing the variables, we can do most of the verification
+(e.g. loop detection) of the sequence after we've constructed it in our final representation.
 
 # Implementation
