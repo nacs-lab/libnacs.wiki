@@ -8,7 +8,7 @@
 * Precomputable as much as possible
 * Determine computability independent of optimization
 
-# Design
+# Sequence representation
 
 ## Basic Sequence
 
@@ -81,6 +81,17 @@ We can support this by allowing assignment of their value to a global variable.
 We can define the time where the assignment happens to be after the basic sequence finishes
 which explicitly separates the two different evaluation order (time ordered vs simultaneously).
 
+## Time unit
+
+In the MATLAB code, the time is recorded in seconds using float64.
+However, since we often use smaller time units in the sequence like miliseconds and microseconds
+it is sometime inconvenient when, e.g., a wait of 2us and a wait of 5us
+does not exactly equal to a wait of 7us.
+For this reason, we'll define the time to be a multiple of a small unit,
+e.g. `1ps` and record the times using 64bit integers instead.
+
+# Transformation and optimization
+
 ## Dependency loop check and prevention
 
 For global variables with explicit assignment,
@@ -110,15 +121,6 @@ there are two different orders that can help us eliminating loops.
     at a given time to be known to happen no earlier than the time of the pulse value.
     This will block some possible usage but I do not expect this to be a huge limitation
     while simutaneously significantly simplifies the loop detection logic.
-
-## Time unit
-
-In the MATLAB code, the time is recorded in seconds using float64.
-However, since we often use smaller time units in the sequence like miliseconds and microseconds
-it is sometime inconvenient when, e.g., a wait of 2us and a wait of 5us
-does not exactly equal to a wait of 7us.
-For this reason, we'll define the time to be a multiple of a small unit,
-e.g. `1ps` and record the times using 64bit integers instead.
 
 ## Ordering of overlapping/simultaneous outputs/events
 
@@ -191,6 +193,8 @@ On the other hand, since we don't need to worry about "getting the order right"
 before constructing the variables, we can do most of the verification
 (e.g. loop detection) of the sequence after we've constructed it in our final representation.
 
+# Error reporting
+
 ## Compile time check
 
 At compile time, we need to check if the requirement listed above are satisfied.
@@ -211,5 +215,3 @@ In the real sequence, this would come from two requirements,
 
 1. wait time is (by default) non-negative.
 2. step time is positive.
-
-# Implementation
