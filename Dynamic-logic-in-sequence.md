@@ -90,6 +90,35 @@ does not exactly equal to a wait of 7us.
 For this reason, we'll define the time to be a multiple of a small unit,
 e.g. `1ps` and record the times using 64bit integers instead.
 
+## Sequence length
+
+An easy bug to have, and one that we have had before with the FPGA backend,
+is that the sequence length is not entirely defined by the pulses in the sequence.
+There can be wait times that has no pulses following it.
+Moreover, iterating over the pulse times is a very inefficient way
+to determine the sequence length for two reasons,
+
+1. The timing is actually determined by the steps and not the pulses.
+
+    Time step groups pulses on multiple channels together
+    which is an abstraction that's unnecessary/add complexity when computing the values.
+    There can be many pulses attached to the same step so scanning through the pulses
+    will repeat the same time point multiple times.
+
+2. Many pulses have known timing relation with each other.
+
+    Since the pulses are added in the sequence one after another.
+    In fact, for most common sequences,
+    there should be very little ambiguity what is the last sequence time.
+    While we may still need to scan every pulses on each channel,
+    we can save some time by skipping most of the time points
+    when determining the sequence length.
+
+It's also worth noting that the total sequence time isn't something
+that can be used to construct the sequence since it'll create a dependency loop.
+However, the length of the sequence **at a certain point during construction**
+can be used to construct later pulses.
+
 # Transformation and optimization
 
 ## Dependency loop check and prevention
