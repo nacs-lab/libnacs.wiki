@@ -244,3 +244,22 @@ In the real sequence, this would come from two requirements,
 
 1. wait time is (by default) non-negative.
 2. step time is positive.
+
+## Context reporting
+
+It is very expensive or even impossible to check for all the violations
+while constructing the sequence.
+
+1. The runtime checks are in general impossible to do when global variables are used
+2. We'll either need to implement the check in MATLAB
+   or to make a roundtrip to C++ on every check, both of which are expensive.
+3. Even an incremental check may require repeated walking of the sequence/value structure
+
+Because of this, most of the checks needs to be done after the sequence have been contructed,
+which lacks the context information for the origin of the error/violation.
+In order to report the error with line numbers/backtraces etc,
+we need to record the context during construction and use an ID in the C++ code
+to inform the MATLAB code the context of the error.
+This requires capturing backtraces for calls that do not error
+so we should disable this by default and maybe suggest the user to enable it
+to get a better error report.
