@@ -191,4 +191,25 @@ On the other hand, since we don't need to worry about "getting the order right"
 before constructing the variables, we can do most of the verification
 (e.g. loop detection) of the sequence after we've constructed it in our final representation.
 
+## Compile time check
+
+At compile time, we need to check if the requirement listed above are satisfied.
+These are checks to make sure the sequence is computable.
+This includes,
+
+1. No dependency loop between variables (this should be the case by construction)
+2. Local values (measurements) are not accessed from a different basic sequence.
+3. Measurements are used only by pulses after themselves.
+
+## Runtime check
+
+We already know that the sequence is computable,
+but we still need to make sure that the values falls in the correct range.
+These checks can only be done at runtime.
+These are basically the time assumptions that we use to sort the pulses.
+In the real sequence, this would come from two requirements,
+
+1. wait time is (by default) non-negative.
+2. step time is positive.
+
 # Implementation
