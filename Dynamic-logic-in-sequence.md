@@ -224,6 +224,17 @@ before constructing the variables, we can do most of the verification
 
 # Error reporting
 
+## General strategy
+
+1. For errors that can be caused by the user input
+   (and if we are not expecting to catch it in MATLAB),
+   we should be able to raise an error with source code location information.
+2. For errors that may be caused by invalid serialized sequence
+   but if it is something that the MATLAB code is expected to handle,
+   we should raise a error instead of crashing but no detailed debug info is necessary.
+3. For errors that should have been caught at an earlier state in the C++ code,
+   we can just use an assertion.
+
 ## Compile time check
 
 At compile time, we need to check if the requirement listed above are satisfied.
