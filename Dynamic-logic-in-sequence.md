@@ -294,3 +294,54 @@ in the function.
 For easy deserialization and since the sequence is already capable of sorting the variables
 by their dependency, we'll store the reference to values using numerical ID instead of pointers.
 This makes it much easier to construct from serialization.
+
+# Sequence execution
+
+In order to determine what we need to do to transform the sequence for final execution
+we first need to determine what information we need at runtime.
+At runtime, the computation we need to do can be divided into two categories,
+
+1. Determining values of variables, the timing and start values of pulses.
+
+2. Ramp functions within each pulse.
+
+The first should require less computational power and may involve inter-channel dependency
+so it should in general be computed on the host machine in one go before passing the results
+to different backends which may involve sending information to other machines/processes.
+This computation is also harder to parallize (possible but may not worth the effort).
+
+The second is channel (and therefore backend) specific
+with no interaction/dependency between different channels.
+More points needs to be computed and it can also be done in parallel for different backend
+and potentially even for different channels in the same backend if allowed by the backend.
+
+## Information passing
+
+In order to pass the information between the two steps, we should use a global array of values.
+This array will be referenced by the ramp functions as well as the pulses.
+The first step will generate an update list that'll be send to each backends.
+We may want to also create a pre-backend or pre-device array that is a subset of the global one
+so that the backend does not need to store data that is not useful for itself.
+For backends that always runs on the host (e.g. the FPGA backend)
+we may allow it to simply use the global one without creating a copy.
+This may be a decision we can simply let the backend to implement
+(i.e. pass the reference of the array to the backend
+ along with the marking of which ones it needs,
+ and at after the first step computation, let the backend generate the update info itself).
+
+## Value sharing between basic sequences
+
+After sequence optimization, all the values should either be constant
+that are used directly in the sequence, which can be shared in the global array,
+or ones that relies on global or local variables.
+These non-const values are the ones we need to compute in step 1 and
+they always needs recomputing for each basic sequences
+(though if a global variable did not change,
+ we don't need to recompute everything it depends on).
+
+## Code sharing between the steps
+
+Code sharing is in principle possible between the two steps for backends that execute
+on the host machine. However, the set of function used in step 2 should not overlap
+with that of step 1 so this should not be needed.
+It is certainly possible to share the same LLVM execution context though.
