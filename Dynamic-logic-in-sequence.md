@@ -274,3 +274,23 @@ to inform the MATLAB code the context of the error.
 This requires capturing backtraces for calls that do not error
 so we should disable this by default and maybe suggest the user to enable it
 to get a better error report.
+
+# Frontend and sequence contruction
+
+When we construct the sequence in MATLAB, the sequence and pulses themselves are
+well structured (actually more structured than what we need) and can be easily simplified
+to the format we need for optimization and compilation.
+However, the values used in these sequences and pulses are represented by a graph of objects.
+These includes arguments, constants, local or global variables and values computed from these.
+For values that does not reference any arguments, they can be easily translated to `Var`s
+(and the optimization will take cares of merging intermediate computations that isn't used by
+anyone else). For values that do reference arguments, however, they cannot be individually
+translated (since the `Var` format does not allow a variable to reference multiple other
+functions). Instead, we need to translate a whole tree of objects that is references by
+a pulse to a single function. Any node in the tree that does not reference any object
+will simply use the corresponding `Var` whereas other nodes will be translated to an instruction
+in the function.
+
+For easy deserialization and since the sequence is already capable of sorting the variables
+by their dependency, we'll store the reference to values using numerical ID instead of pointers.
+This makes it much easier to construct from serialization.
