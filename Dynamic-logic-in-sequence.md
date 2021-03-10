@@ -348,3 +348,56 @@ Code sharing is in principle possible between the two steps for backends that ex
 on the host machine. However, the set of function used in step 2 should not overlap
 with that of step 1 so this should not be needed.
 It is certainly possible to share the same LLVM execution context though.
+
+## Evaluation order of step 1
+
+Due to the dependencies between the values,
+it is important to evaluate them in the correct order.
+For simple variable dependencies (i.e. the one tracked by `Env`/`Var`)
+we can compute the dependency graph very easily.
+Things can become more complicated for other implicit dependencies, i.e. for `extern` `Var`s,
+This includes,
+
+1. Global variables
+
+    These values are set by the user code so they are not affected by any of our computation.
+    Because of this, these should be very easy to deal with.
+    The only complexity is that we may want to avoid recompute values
+    if a global variable didn't change.
+
+2. Local variables (measure)
+
+    This is the difficult one. As shown in the [previous example](#variable-sorting)
+    the evaluation order cannot be statically determined in general.
+    However, since the value of a measure can only be used pulses after the current one,
+    we can garantee that if we evaluate everything else, the first yet-to-be-determined measure
+    must not have any pulses before it (since any unknown pulse at this point
+    depends on a measure either implicit or explicitly and must not come before
+    the measure) so we can directly compute it's value.
+    After evaluating each measure, we need to evaluate all the values that can now be
+    evaluated before determining the value of the next measure.
+
+3. Start values of a pulse
+
+    These are similar to measures, in that this is also the value of a channel at runtime.
+    Therefore, this has the same property that the first unknown start value
+    can be directly evaluated without any possiblity of another pulse happens before it
+    and changes it's value.
+    Moreover, and different from measures, the start value cannot be used to compute the timing
+    of any pulses directly (without going through a measure) so we can keep evaluating
+    the start values until we hit the first measure.
+    (Note though that this must be done simultaneously on all channels.
+     A measure on a different channel may affect the start value of a pulse
+     even if there is no measure on this channel).
+
+    Implementation wise, we can create a slot for these values automatically
+    similar to that for the measures. This way we can let the functions to load
+    the values automatically similar to how we'll let them load other runtime values,
+    without having to let the runtime code to check and pass in the values.
+
+To summarize, the evaluation order we need to follow at runtime is,
+
+1. Evaluate all the values that can be evaluated
+2. Compute the start values from t=0 forward until we hit the first measure
+3. Evaluate the measure and go back to 1
+4. Repeat until all values are evaluated.
