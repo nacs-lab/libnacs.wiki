@@ -338,6 +338,9 @@ These non-const values are the ones we need to compute in step 1 and
 they always needs recomputing for each basic sequences
 (though if a global variable did not change,
  we don't need to recompute everything it depends on).
+On the other hand, we should record whether any non-global values are used by each sequence
+so that we can reduce the size of the global array by reusing slots that aren't used
+in another sequence.
 
 ## Code sharing between the steps
 
