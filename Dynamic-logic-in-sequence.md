@@ -400,4 +400,56 @@ To summarize, the evaluation order we need to follow at runtime is,
 1. Evaluate all the values that can be evaluated
 2. Compute the start values from t=0 forward until we hit the first measure
 3. Evaluate the measure and go back to 1
-4. Repeat until all values are evaluated.
+4. Repeat until all values used in the basic sequence are evaluated.
+
+# Sequence compilation
+
+The compilation step is necessary to translate the sequence from the format after optimization
+to the format we need to do the runtime evaluation described above.
+A few steps are needed.
+
+1. Find variables that are either constant or only depend on global variables
+
+    Construct a dependency graph of these variables.
+    These will be evaluated first for each basic sequences and we can implement
+    check to only re-evaluate values that has changed.
+    Also perform constant merging in this step so that each unique constant value
+    in ths sequence only occupy one slot.
+    These slots are shared among all sequences.
+    The constant value ones will be marked as such so that the backends
+    can take advantage of it.
+
+2. For each basic sequence
+
+    All the variables that have not been covered yet are basic sequence specific
+    which means that they can reuse slots for other basic sequences
+    and they are known to be used in the corresponding basic sequence
+    and always needs to be reevaluated (i.e. we don't need to check if they are used).
+    (Also note that it is possible that the value of some of these aren't being used
+    but figuring that out requires looking into the functions
+    which I don't really want to do. It should also be possible to keep track of changes
+    of these values but that's also in general more complex than what I want to deal with...)
+
+    1. Assign a local variable for each of the pulse start value needed.
+
+    2. Given the known pulse order, identify all the values that can be computed from
+       the start value of the sequence and assign each of them a slot.
+
+        These values will be computed without looking at the pulse order.
+        The order or compute these values can also be determined statically.
+
+    3. Construct the dependency graph of the rest of the variables
+       so that we can compute all the computable values when we determined the
+       value of a local variable.
+
+3. Construct the sequence for each backend/device.
+
+    Each basic sequence consists of only output pulses with all the pulse parameter
+    being references to the global array.
+    The pulse value will either be a reference to the global array
+    or an LLVM function pointer representing a ramp.
+    The first argument of the LLVM function will be the time
+    and the rest will be reference to the global array.
+    The backend will be responsible to compile this function to an executable format,
+    e.g. by passing the global array as a pointer and let the function load
+    from the correct location from the global array.
