@@ -432,6 +432,9 @@ A few steps are needed.
 
     1. Assign a local variable for each of the pulse start value needed.
 
+        Do another round of pulse order optimization to find pulses and measures
+        that are functions of these (i.e. ones with known time order).
+
     2. Given the known pulse order, identify all the values that can be computed from
        the start value of the sequence and assign each of them a slot.
 
@@ -453,3 +456,46 @@ A few steps are needed.
     The backend will be responsible to compile this function to an executable format,
     e.g. by passing the global array as a pointer and let the function load
     from the correct location from the global array.
+
+## Dependency tracking
+
+Based on the steps above, we need to track the following dependencies to be used at runtime,
+(in addition to the dependency we can track at compile time and turn into an evaluation order)
+
+1. Global values that dependents on certain global variables
+
+    So that we'll only recompute ones that are changed.
+
+2. Global values that are used in basic sequences
+
+    So that we'll only recompute ones that are used.
+
+3. The values that depends on measures and pulse start values.
+
+    So that we can compute all the values that can be computed
+    when we determine the value of each measure.
+
+For each of these, we would like to precompute the order of evaluation
+that will satisfy the dependency as much as possible.
+We would also like to avoid having to iterate through the dependency tree recursively.
+
+To achieve these goals, we can sort the values by their topological order
+and always evaluate what we can evaluate in this order
+(we may skip the ones that we can't evaluate yet or don't need).
+This way, any used values that can be evaluated will always be evaluated
+after all its dependencies.
+
+For tracking changes of global variables we can assign each global variable
+and global value an age as well as storing the global variable each global value depends on.
+Between the basic sequences, if any global values are updated, the current age will be
+increased by 1 and the age of all global values that are changed updated to this age.
+We'll also store within each basic sequence the global values that is used.
+When computing for a basic sequence, we will scan through this list in the topological order
+(of the dependency tree), if the age of a value is less than one of its dependencies
+it's value will be recomputed and it's age updated to the current one.
+
+For local variables (measure and pulse start value) we will record all the values that depends
+on them in the sorted order and count the number of incoming dependencies for each value.
+At runtime, when the value of each local variable is known, we will scan through
+the list of dependent in order and decrease the counter by 1, when the counter reaches 0
+the value can be evaluated.
