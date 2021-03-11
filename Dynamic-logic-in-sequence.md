@@ -181,24 +181,24 @@ on the same channel. Examples of this include,
     I think we should make the two return different values,
     which means that we should also record the order when each events are created in the code.
 
-## Variable sorting
+## Value sorting
 
-For the optimization of variables, it is useful to sort them by their dependencies
+For the optimization of values, it is useful to sort them by their dependencies
 (i.e. topological sorting), e.g., in order to optimize them in the correct order.
 Since the optimizations also generally maintains this order,
-we can simply require the variables to be sorted on construction
+we can simply require the values to be sorted on construction
 without having to worry about ever sorting them.
-Because of this, we'll use the construction order of a variable
-and we'll require each variable to only refer to variables that are created before itself.
+Because of this, we'll use the construction order of a value
+and we'll require each value to only refer to values that are created before itself.
 This requirement is equivalent to the existance of a topological order
 and is therefore equivalent to the dependency being loopless.
 Therefore, this should not cause any additional requirement then what we need already.
-Since the variables we have are created by walking the reference chain of objects
+Since the values we have are created by walking the reference chain of objects
 created in MATLAB, we should be able to create this order fairly easily.
 
-It is slightly more complicated for the dependency of the variables
+It is slightly more complicated for the dependency of the values
 caused by the dependency between pulses.
-The variable order still matters here since,
+The value order still matters here since,
 before the optimization, we would like to create placeholder values representing
 the value on each channels (i.e. measurements) that are used to compute other values
 and we'd like to replace them with concrete values/expressions if the optimizer can do so.
@@ -217,9 +217,9 @@ and may want to replace either `M1` or `M2` with a more concrete value
 that may depend on any of the other values, we cannot set a order from the start.
 
 Because of this, if we want to support optimization of measured values,
-we'll have to support sorting of the variables.
+we'll have to support sorting of the values.
 On the other hand, since we don't need to worry about "getting the order right"
-before constructing the variables, we can do most of the verification
+before constructing the values, we can do most of the verification
 (e.g. loop detection) of the sequence after we've constructed it in our final representation.
 
 # Error reporting
@@ -241,7 +241,7 @@ At compile time, we need to check if the requirement listed above are satisfied.
 These are checks to make sure the sequence is computable.
 This includes,
 
-1. No dependency loop between variables (this should be the case by construction)
+1. No dependency loop between values (this should be the case by construction)
 2. Local values (measurements) are not accessed from a different basic sequence.
 3. Measurements are used only by pulses after themselves.
 
@@ -285,13 +285,13 @@ These includes arguments, constants, local or global variables and values comput
 For values that does not reference any arguments, they can be easily translated to `Var`s
 (and the optimization will take cares of merging intermediate computations that isn't used by
 anyone else). For values that do reference arguments, however, they cannot be individually
-translated (since the `Var` format does not allow a variable to reference multiple other
+translated (since the `Var` format does not allow a value to reference multiple other
 functions). Instead, we need to translate a whole tree of objects that is references by
 a pulse to a single function. Any node in the tree that does not reference any object
 will simply use the corresponding `Var` whereas other nodes will be translated to an instruction
 in the function.
 
-For easy deserialization and since the sequence is already capable of sorting the variables
+For easy deserialization and since the sequence is already capable of sorting the values
 by their dependency, we'll store the reference to values using numerical ID instead of pointers.
 This makes it much easier to construct from serialization.
 
@@ -301,7 +301,7 @@ In order to determine what we need to do to transform the sequence for final exe
 we first need to determine what information we need at runtime.
 At runtime, the computation we need to do can be divided into two categories,
 
-1. Determining values of variables, the timing and start values of pulses.
+1. Computing values, determining the timing and start values of pulses.
 
 2. Ramp functions within each pulse.
 
@@ -353,7 +353,7 @@ It is certainly possible to share the same LLVM execution context though.
 
 Due to the dependencies between the values,
 it is important to evaluate them in the correct order.
-For simple variable dependencies (i.e. the one tracked by `Env`/`Var`)
+For simple value dependencies (i.e. the one tracked by `Env`/`Var`)
 we can compute the dependency graph very easily.
 Things can become more complicated for other implicit dependencies, i.e. for `extern` `Var`s,
 This includes,
@@ -367,7 +367,7 @@ This includes,
 
 2. Local variables (measure)
 
-    This is the difficult one. As shown in the [previous example](#variable-sorting)
+    This is the difficult one. As shown in the [previous example](#value-sorting)
     the evaluation order cannot be statically determined in general.
     However, since the value of a measure can only be used pulses after the current one,
     we can garantee that if we evaluate everything else, the first yet-to-be-determined measure
@@ -408,9 +408,9 @@ The compilation step is necessary to translate the sequence from the format afte
 to the format we need to do the runtime evaluation described above.
 A few steps are needed.
 
-1. Find variables that are either constant or only depend on global variables
+1. Find values that are either constant or only depend on global variables
 
-    Construct a dependency graph of these variables.
+    Construct a dependency graph of these values.
     These will be evaluated first for each basic sequences and we can implement
     check to only re-evaluate values that has changed.
     Also perform constant merging in this step so that each unique constant value
@@ -421,7 +421,7 @@ A few steps are needed.
 
 2. For each basic sequence
 
-    All the variables that have not been covered yet are basic sequence specific
+    All the values that have not been covered yet are basic sequence specific
     which means that they can reuse slots for other basic sequences
     and they are known to be used in the corresponding basic sequence
     and always needs to be reevaluated (i.e. we don't need to check if they are used).
